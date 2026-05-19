@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>카페인 체내농도 개인 맞춤 시뮬레이터</title>
+<style>
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background:#f7f4ef; color:#1a1410;
+  font-family:'Apple SD Gothic Neo','Malgun Gothic','맑은 고딕',sans-serif;
+  min-height:100vh; padding:32px 20px 60px;
+}
+.wrap { max-width:880px; margin:0 auto; }
+header { border-bottom:2px solid #1a1410; padding-bottom:18px; margin-bottom:28px; }
+header .eyebrow { font-size:10px; letter-spacing:3px; text-transform:uppercase; color:#8a7f74; margin-bottom:8px; }
+header h1 { font-size:24px; font-weight:700; letter-spacing:-0.5px; }
+header h1 em { color:#c84b2f; font-style:normal; }
+header p { margin-top:8px; font-size:12.5px; color:#8a7f74; line-height:1.7; }
+.src-row { display:flex; gap:7px; flex-wrap:wrap; margin-top:10px; }
+.src-badge { font-size:10px; background:#ede9e0; border:1px solid #d8d3c8; border-radius:4px; padding:2px 8px; color:#8a7f74; }
+.layout { display:grid; grid-template-columns:270px 1fr; gap:18px; }
+.panel { background:#fff; border:1px solid #e2ddd4; border-radius:12px; padding:20px; }
+.sec-title { font-size:9px; letter-spacing:2.5px; text-transform:uppercase; color:#8a7f74; margin-bottom:14px; padding-bottom:7px; border-bottom:1px solid #e2ddd4; }
+.field { margin-bottom:16px; }
+.field-header { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:7px; }
+.field-label { font-size:12px; color:#4a3f35; }
+.field-val { font-size:17px; font-weight:600; color:#1a1410; }
+.field-unit { font-size:10px; color:#8a7f74; margin-left:2px; }
+input[type=range] { width:100%; -webkit-appearance:none; appearance:none; height:3px; border-radius:2px; background:#e2ddd4; cursor:pointer; outline:none; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:15px; height:15px; border-radius:50%; background:#c84b2f; cursor:pointer; border:2px solid #fff; box-shadow:0 0 0 2px #c84b2f; }
+.toggle-group { display:flex; border:1px solid #e2ddd4; border-radius:8px; overflow:hidden; margin-bottom:16px; }
+.tog { flex:1; padding:8px 4px; font-size:12px; font-family:inherit; background:transparent; border:none; cursor:pointer; color:#8a7f74; transition:all 0.15s; }
+.tog.on { background:#1a1410; color:#f7f4ef; font-weight:600; }
+.drink-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:10px; }
+.drink-btn { padding:9px 5px; font-size:11px; font-family:inherit; border:1px solid #e2ddd4; border-radius:8px; background:transparent; cursor:pointer; color:#8a7f74; transition:all 0.15s; text-align:center; line-height:1.5; }
+.drink-btn:hover { border-color:#c84b2f; }
+.drink-btn.on { background:#fdf0ec; border-color:#c84b2f; color:#c84b2f; font-weight:600; }
+.drink-mg { display:block; font-size:14px; font-weight:700; margin-bottom:1px; }
+.right { display:flex; flex-direction:column; gap:14px; }
+.stats-row { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.stat { background:#f0ece4; border:1px solid #e2ddd4; border-radius:10px; padding:13px; }
+.stat-lbl { font-size:9px; letter-spacing:1.5px; text-transform:uppercase; color:#8a7f74; margin-bottom:7px; }
+.stat-val { font-size:20px; font-weight:700; color:#1a1410; }
+.stat-unit { font-size:11px; font-weight:400; color:#8a7f74; }
+.factor-row { display:flex; flex-wrap:wrap; gap:6px; }
+.ftag { font-size:10px; padding:3px 9px; border-radius:4px; border:1px solid #e2ddd4; color:#8a7f74; background:#f0ece4; }
+.ftag.pos { background:#edf7f1; border-color:#2d6a4f; color:#2d6a4f; }
+.ftag.neg { background:#fdf0ec; border-color:#c84b2f; color:#c84b2f; }
+canvas#chart { display:block; }
+.warn-box { background:#fdf0ec; border:1px solid #e8c4bb; border-radius:10px; padding:13px 15px; font-size:12px; color:#c84b2f; line-height:1.7; display:none; }
+.warn-box.show { display:block; }
+.info-box { background:#f0ece4; border:1px solid #e2ddd4; border-radius:10px; padding:14px 16px; font-size:12px; color:#8a7f74; line-height:1.8; }
+.info-box strong { color:#4a3f35; }
+.ref { font-size:10.5px; color:#aaa; line-height:1.8; border-top:1px solid #e2ddd4; padding-top:10px; }
+@media(max-width:660px){ .layout{grid-template-columns:1fr;} .stats-row{grid-template-columns:repeat(2,1fr);} }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Mathematical Pharmacokinetics · 약물동태학 수학적 모델링</div>
+  <h1>카페인 체내농도 <em>개인 맞춤</em> 시뮬레이터</h1>
+  <p>성별·나이·체중·흡연·음주 요소를 반영하여 개인별 반감기를 보정하고,<br>지수함수 모델 C(t) = C₀·e⁻ᵏᵗ 로 체내 카페인 농도 변화를 계산합니다.</p>
+  <div class="src-row">
+    <span class="src-badge">Blanchard et al. (1983)</span>
+    <span class="src-badge">StatPearls (2024)</span>
+    <span class="src-badge">Parsons &amp; Neims (1978)</span>
+    <span class="src-badge">Nehlig (2016)</span>
+  </div>
+</header>
+
+<div class="layout">
+  <div class="panel">
+    <div class="sec-title">개인 정보 입력</div>
+    <div class="field">
+      <div class="field-label" style="margin-bottom:8px">성별</div>
+      <div class="toggle-group">
+        <button class="tog on" id="gM" onclick="setGender('M',this)">남성</button>
+        <button class="tog" id="gF" onclick="setGender('F',this)">여성</button>
+      </div>
+    </div>
+    <div class="field">
+      <div class="field-header">
+        <span class="field-label">나이</span>
+        <span><span class="field-val" id="age-v">20</span><span class="field-unit"> 세</span></span>
+      </div>
+      <input type="range" id="age" min="10" max="75" value="20" oninput="update()">
+    </div>
+    <div class="field">
+      <div class="field-header">
+        <span class="field-label">체중</span>
+        <span><span class="field-val" id="wt-v">70</span><span class="field-unit"> kg</span></span>
+      </div>
+      <input type="range" id="wt" min="40" max="120" value="70" oninput="update()">
+    </div>
+    <div class="field">
+      <div class="field-label" style="margin-bottom:8px">흡연 여부</div>
+      <div class="toggle-group">
+        <button class="tog on" id="sN" onclick="setSmoking(false,this)">비흡연</button>
+        <button class="tog" id="sY" onclick="setSmoking(true,this)">흡연</button>
+      </div>
+    </div>
+    <div class="field">
+      <div class="field-label" style="margin-bottom:8px">음주 여부 (만성)</div>
+      <div class="toggle-group">
+        <button class="tog on" id="dN" onclick="setDrinking(false,this)">비음주</button>
+        <button class="tog" id="dY" onclick="setDrinking(true,this)">음주</button>
+      </div>
+    </div>
+    <div class="sec-title" style="margin-top:4px">섭취 음료 선택</div>
+    <div class="drink-grid">
+      <button class="drink-btn on" onclick="setDrink(95,this)"><span class="drink-mg">95mg</span>아메리카노(톨)</button>
+      <button class="drink-btn" onclick="setDrink(150,this)"><span class="drink-mg">150mg</span>에너지드링크</button>
+      <button class="drink-btn" onclick="setDrink(47,this)"><span class="drink-mg">47mg</span>캔커피</button>
+      <button class="drink-btn" onclick="setDrink(30,this)"><span class="drink-mg">30mg</span>녹차 (1잔)</button>
+      <button class="drink-btn" onclick="setDrink(200,this)"><span class="drink-mg">200mg</span>카페인 정제</button>
+      <button class="drink-btn" onclick="setDrink(75,this)"><span class="drink-mg">75mg</span>라떼 (톨)</button>
+    </div>
+    <div class="field" style="margin-top:10px">
+      <div class="field-header">
+        <span class="field-label">카페인 직접 입력</span>
+        <span><span class="field-val" id="mg-v">95</span><span class="field-unit"> mg</span></span>
+      </div>
+      <input type="range" id="mgslider" min="10" max="400" step="5" value="95" oninput="setMgSlider()">
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="stats-row">
+      <div class="stat"><div class="stat-lbl">보정 반감기</div><div class="stat-val" id="s-hl">—</div></div>
+      <div class="stat"><div class="stat-lbl">제거상수 k</div><div class="stat-val" id="s-k">—</div></div>
+      <div class="stat"><div class="stat-lbl">완전소실 시간</div><div class="stat-val" id="s-clear">—</div></div>
+    </div>
+    <div class="panel" style="padding:16px 20px">
+      <div class="sec-title">반감기 보정 요인</div>
+      <div class="factor-row" id="factor-tags"></div>
+    </div>
+    <div class="panel" style="padding:18px 20px">
+      <div class="sec-title">시간별 체내 카페인 농도</div>
+      <canvas id="chart"></canvas>
+    </div>
+    <div class="warn-box" id="warn-box">
+      <strong>⚠ 주의</strong> — 흡연자는 CYP1A2 효소 유도로 카페인 대사가 약 2배 빨라집니다. 음주(만성)는 간 효소 경쟁으로 카페인 대사를 느리게 하여 체내 잔류 시간이 길어질 수 있습니다.
+    </div>
+    <div class="info-box" id="info-box"></div>
+    <div class="ref" id="ref-box"></div>
+  </div>
+</div>
+</div>
+
+<script>
+let gender='M', smoking=false, drinking=false, mgVal=95;
+
+function calcHL(age,wt,g,sm,dr){
+  let hl=5.0;
+  if(g==='F') hl*=1.12;
+  hl*=1+Math.max(0,age-20)*0.008;
+  hl*=Math.max(0.85,1+(wt-70)*0.003);
+  if(sm) hl*=0.55;
+  if(dr) hl*=1.35;
+  return Math.round(hl*10)/10;
+}
+
+function drawChart(hl,mg){
+  const canvas=document.getElementById('chart');
+  const container=canvas.parentElement;
+  const W=container.clientWidth-40;
+  const H=260;
+  const dpr=window.devicePixelRatio||1;
+  canvas.style.width=W+'px'; canvas.style.height=H+'px';
+  canvas.width=W*dpr; canvas.height=H*dpr;
+  const ctx=canvas.getContext('2d');
+  ctx.scale(dpr,dpr);
+
+  const P={t:24,r:52,b:38,l:50};
+  const cW=W-P.l-P.r, cH=H-P.t-P.b;
+  const k=Math.LN2/hl;
+  const tMax=Math.ceil(hl*Math.log(100)/Math.LN2)+1;
+
+  const xs=t=>P.l+(t/tMax)*cW;
+  const ys=c=>P.t+cH-(c/mg)*cH;
+
+  // 배경
+  ctx.fillStyle='#fafaf8'; ctx.fillRect(0,0,W,H);
+
+  // 그리드 y
+  ctx.strokeStyle='rgba(0,0,0,0.06)'; ctx.lineWidth=1;
+  for(let i=0;i<=5;i++){
+    const y=P.t+(i/5)*cH;
+    ctx.beginPath(); ctx.moveTo(P.l,y); ctx.lineTo(P.l+cW,y); ctx.stroke();
+    ctx.fillStyle='#aaa'; ctx.font='10px sans-serif'; ctx.textAlign='right';
+    ctx.fillText((mg*(1-i/5)).toFixed(0)+'mg',P.l-5,y+4);
+  }
+  // 그리드 x
+  const xN=Math.min(8,tMax);
+  for(let i=0;i<=xN;i++){
+    const t=Math.round((i/xN)*tMax);
+    const x=xs(t);
+    ctx.strokeStyle='rgba(0,0,0,0.06)';
+    ctx.beginPath(); ctx.moveTo(x,P.t); ctx.lineTo(x,P.t+cH); ctx.stroke();
+    ctx.fillStyle='#aaa'; ctx.font='10px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(t+'h',x,P.t+cH+15);
+  }
+
+  // 50% 기준선
+  const y50=ys(mg*0.5);
+  ctx.strokeStyle='#c8a882'; ctx.lineWidth=1; ctx.setLineDash([5,4]);
+  ctx.beginPath(); ctx.moveTo(P.l,y50); ctx.lineTo(P.l+cW,y50); ctx.stroke();
+  ctx.fillStyle='#c8a882'; ctx.font='10px sans-serif'; ctx.textAlign='left';
+  ctx.fillText('50%',P.l+cW+4,y50+4); ctx.setLineDash([]);
+
+  // 10% 기준선
+  const y10=ys(mg*0.1);
+  ctx.strokeStyle='#d4ccc0'; ctx.setLineDash([3,4]);
+  ctx.beginPath(); ctx.moveTo(P.l,y10); ctx.lineTo(P.l+cW,y10); ctx.stroke();
+  ctx.fillStyle='#d4ccc0'; ctx.fillText('10%',P.l+cW+4,y10+4); ctx.setLineDash([]);
+
+  // 반감기 세로선
+  const xhl=xs(hl);
+  if(xhl<=P.l+cW){
+    ctx.strokeStyle='rgba(200,75,47,0.3)'; ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(xhl,P.t); ctx.lineTo(xhl,P.t+cH); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle='#c84b2f'; ctx.font='bold 10px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('t½='+hl+'h',xhl,P.t-8);
+  }
+
+  // 면적
+  const pts=400;
+  ctx.beginPath();
+  ctx.moveTo(xs(0),ys(mg));
+  for(let i=1;i<=pts;i++){
+    const t=(i/pts)*tMax;
+    ctx.lineTo(xs(t),ys(mg*Math.exp(-k*t)));
+  }
+  ctx.lineTo(xs(tMax),P.t+cH); ctx.lineTo(P.l,P.t+cH); ctx.closePath();
+  ctx.fillStyle='rgba(200,75,47,0.08)'; ctx.fill();
+
+  // 곡선
+  ctx.beginPath(); ctx.moveTo(xs(0),ys(mg));
+  for(let i=1;i<=pts;i++){
+    const t=(i/pts)*tMax;
+    ctx.lineTo(xs(t),ys(mg*Math.exp(-k*t)));
+  }
+  ctx.strokeStyle='#c84b2f'; ctx.lineWidth=2.5; ctx.lineJoin='round'; ctx.stroke();
+
+  // 축 레이블
+  ctx.fillStyle='#4a3f35'; ctx.font='11px sans-serif'; ctx.textAlign='center';
+  ctx.fillText('시간 (h)',P.l+cW/2,H-4);
+  ctx.save(); ctx.translate(13,P.t+cH/2); ctx.rotate(-Math.PI/2);
+  ctx.fillText('체내 카페인 (mg)',0,0); ctx.restore();
+}
+
+function renderTags(age,wt,g,sm,dr){
+  const tags=[
+    {label:g==='M'?'남성 기준':'여성 +12%', cls:g==='F'?'pos':''},
+    {label:age>30?`나이 ${age}세 +${Math.round((age-20)*0.8)}%`:`나이 ${age}세 기준`, cls:age>30?'pos':''},
+    {label:wt!==70?`체중 ${wt}kg ${wt>70?'+':''}${Math.round((wt-70)*0.3)}%`:`체중 ${wt}kg 기준`, cls:wt!==70?'pos':''},
+    {label:sm?'흡연 −45% (CYP1A2)':'비흡연 기준', cls:sm?'neg':''},
+    {label:dr?'음주 +35% (간효소 경쟁)':'비음주 기준', cls:dr?'pos':''},
+  ];
+  document.getElementById('factor-tags').innerHTML=tags.map(t=>`<span class="ftag ${t.cls}">${t.label}</span>`).join('');
+}
+
+function update(){
+  const age=+document.getElementById('age').value;
+  const wt=+document.getElementById('wt').value;
+  document.getElementById('age-v').textContent=age;
+  document.getElementById('wt-v').textContent=wt;
+  document.getElementById('mg-v').textContent=mgVal;
+  document.getElementById('mgslider').value=mgVal;
+
+  const hl=calcHL(age,wt,gender,smoking,drinking);
+  const k=Math.LN2/hl;
+  const cl=Math.round(hl*Math.log(100)/Math.LN2*10)/10;
+
+  document.getElementById('s-hl').innerHTML=`${hl.toFixed(1)}<span class="stat-unit"> h</span>`;
+  document.getElementById('s-k').innerHTML=`${k.toFixed(4)}<span class="stat-unit"> h⁻¹</span>`;
+  document.getElementById('s-clear').innerHTML=`${cl.toFixed(1)}<span class="stat-unit"> h</span>`;
+
+  renderTags(age,wt,gender,smoking,drinking);
+  document.getElementById('warn-box').classList.toggle('show',smoking||drinking);
+  drawChart(hl,mgVal);
+
+  const diff=((hl-5.0)/5.0*100).toFixed(1);
+  const ds=diff>0?`+${diff}%`:`${diff}%`;
+  document.getElementById('info-box').innerHTML=`
+    <strong>개인 맞춤 분석 결과</strong><br>
+    입력 조건(${gender==='M'?'남성':'여성'}, ${age}세, ${wt}kg, ${smoking?'흡연':'비흡연'}, ${drinking?'음주':'비음주'})에서
+    카페인 반감기는 <strong>${hl.toFixed(1)}시간</strong>으로 계산됩니다.
+    비흡연 건강한 20대 남성 기준(5.0h) 대비 <strong>${ds}</strong> 차이입니다.<br><br>
+    섭취한 카페인 <strong>${mgVal}mg</strong> 기준 —
+    ${hl.toFixed(1)}h 후 <strong>${(mgVal*0.5).toFixed(1)}mg</strong>,
+    ${(hl*2).toFixed(1)}h 후 <strong>${(mgVal*0.25).toFixed(1)}mg</strong>,
+    ${(hl*3).toFixed(1)}h 후 <strong>${(mgVal*0.125).toFixed(1)}mg</strong> 잔류.
+  `;
+  document.getElementById('ref-box').innerHTML=
+    '출처 · Blanchard &amp; Sawers (1983) — 기준 t½=5.0h · Parsons &amp; Neims (1978) — 흡연 CYP1A2 유도 · Nehlig (2016) — 만성 음주 영향 · Kamimori et al. (1999) — 성별 차이 · Rietbrock et al. (1982) — 노화 영향';
+}
+
+function setGender(g,btn){ gender=g; document.querySelectorAll('#gM,#gF').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); update(); }
+function setSmoking(v,btn){ smoking=v; document.querySelectorAll('#sN,#sY').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); update(); }
+function setDrinking(v,btn){ drinking=v; document.querySelectorAll('#dN,#dY').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); update(); }
+function setDrink(mg,btn){ mgVal=mg; document.querySelectorAll('.drink-btn').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); update(); }
+function setMgSlider(){ mgVal=+document.getElementById('mgslider').value; document.querySelectorAll('.drink-btn').forEach(b=>b.classList.remove('on')); update(); }
+
+window.addEventListener('resize',update);
+update();
+</script>
+</body>
+</html>
